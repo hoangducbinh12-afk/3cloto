@@ -5,11 +5,10 @@ import numpy as np
 import easyocr
 from PIL import Image
 
-# --- 1. CẤU HÌNH HỆ THỐNG ---
-st.set_page_config(page_title="Matrix V10.6 - 3 Càng Master", layout="wide")
+# --- 1. CẤU HÌNH HỆ THỐNG MÀN HÌNH ---
+st.set_page_config(page_title="Matrix V12.0 - Cang-Lo Memory AI", layout="wide")
 TOTAL_POS = 107 
 
-# Custom CSS chuẩn Mobile: Tiêu đề dòng TO và ĐẬM - Số THU NHỎ vừa vặn
 st.markdown("""
     <style>
     .main { background-color: #0A0D14; padding: 10px; }
@@ -39,6 +38,7 @@ if 'db' not in st.session_state:
         "break_matrix": np.zeros((TOTAL_POS, TOTAL_POS), dtype=int).tolist(),
         "max_reached_matrix": np.zeros((TOTAL_POS, TOTAL_POS), dtype=int).tolist(),
         "over_1d_matrix": np.zeros((TOTAL_POS, TOTAL_POS), dtype=int).tolist(),
+        "cang_lo_matrix": np.zeros((100, 10), dtype=int).tolist(), # MA TRẬN BỘ NHỚẨN MỚI: 100 SỐ x 10 CÀNG
         "last_digits": "",
         "last_loto": [],
         "history": [],
@@ -63,6 +63,7 @@ def check_and_fix_db_structure():
     if "break_matrix" not in db: db["break_matrix"] = np.zeros((TOTAL_POS, TOTAL_POS), dtype=int).tolist()
     if "max_reached_matrix" not in db: db["max_reached_matrix"] = np.zeros((TOTAL_POS, TOTAL_POS), dtype=int).tolist()
     if "over_1d_matrix" not in db: db["over_1d_matrix"] = np.zeros((TOTAL_POS, TOTAL_POS), dtype=int).tolist()
+    if "cang_lo_matrix" not in db: db["cang_lo_matrix"] = np.zeros((100, 10), dtype=int).tolist()
 
 def update_statistics(current_loto):
     check_and_fix_db_structure()
@@ -77,7 +78,7 @@ def update_statistics(current_loto):
             db['gan_tracker'][num] += 1
             db['bet_tracker'][num] = 0
 
-# --- THUẬT TOÁN RA DÀN GỐC V9.4.7 NGUYÊN BẢN 100% ---
+# --- GIỮ NGUYÊN 100% THUẬT TOÁN RA DÀN GỐC AN TOÀN V9.4.7 ---
 def get_filtered_power_score_4(new_wire_scores, current_digits):
     check_and_fix_db_structure()
     db = st.session_state['db']
@@ -144,22 +145,18 @@ def process_matrix(current_digits, current_loto, gdb_val, raw_full_list):
     break_arr = np.array(db["break_matrix"], dtype=int)
     max_reached_arr = np.array(db["max_reached_matrix"], dtype=int)
     over_1d_arr = np.array(db["over_1d_matrix"], dtype=int)
+    cang_lo_arr = np.array(db["cang_lo_matrix"], dtype=int)
     
-    # --- ĐỐI SOÁT LỊCH SỬ PHÂN TẦNG NÂNG CẤP CỘT 3 CÀNG ---
+    # --- ĐỐI SOÁT LỊCH SỬ KỲ TRƯỚC ---
     hit_report = {"STT": len(db['history']) + 1, "GĐB": gdb_val, "Bạch Thủ": old_bt if old_bt else "Trống"}
-    
-    # Chuẩn hóa dải kết quả loto 3 số thực tế của kỳ này (lấy 3 số cuối của các giải thô nhập vào)
     current_3c_real = [s[-3:] for s in raw_full_list if len(s) >= 3]
     
-    # Đối soát cột 3 Càng độc lập
     win_3c_flag = False
     if old_l3c:
-        # Bóc tách các con số 3 càng đã dự báo ở kỳ trước
         predicted_3c_nums = []
         for pair in old_l3c:
             for part in pair.split("-"):
                 predicted_3c_nums.append(part.strip())
-        # Kiểm tra xem có trùng khớp với kết quả nổ thực tế không
         for num_3c in predicted_3c_nums:
             if num_3c in current_3c_real:
                 win_3c_flag = True
@@ -182,6 +179,15 @@ def process_matrix(current_digits, current_loto, gdb_val, raw_full_list):
         elif count_4 >= 1: hit_report["Result"] = "✅ Ăn Lót"
         else: hit_report["Result"] = "❌ Loss"
 
+    # --- 🔄 NÂNG CẤP V12.0: AI TỰ ĐỘNG HỌC VÀ KHẮC BIA ĐÁ GHI NHỚ CÀNG - LÔ KỲ NÀY ---
+    for single_s in raw_full_list:
+        if len(single_s) >= 3:
+            real_cang = int(single_s[-3]) # Chữ số hàng trăm (Càng)
+            real_loto = single_s[-2:]     # 2 chữ số hàng loto
+            idx_loto = int(real_loto)
+            if 0 <= idx_loto < 100 and 0 <= real_cang < 10:
+                cang_lo_arr[idx_loto][real_cang] += 1 # Bộ nhớ tự đếm tích lũy cố định
+
     if len(old_digits) == TOTAL_POS:
         for i in range(TOTAL_POS):
             for j in range(TOTAL_POS):
@@ -194,32 +200,19 @@ def process_matrix(current_digits, current_loto, gdb_val, raw_full_list):
                     if old_scores[i][j] >= 1: break_arr[i][j] += 1
                     new_wire_scores[i][j] = 0
 
-    new_preds = {}
-    max_s = int(new_wire_scores.max())
-    if max_s > 0:
-        for s in range(1, max_s + 1):
-            coords = np.argwhere(new_wire_scores == s)
-            if len(coords) == 0: continue
-            level_map = {}
-            for r, c in coords:
-                num = current_digits[r] + current_digits[c]
-                level_map[num] = level_map.get(num, 0) + 1
-            isolated = [n for n, count in level_map.items() if count == 1]
-            new_preds[int(s)] = {"nums": sorted(isolated), "total_wires": int(len(coords))}
-
     db['wire_scores'] = new_wire_scores.tolist()
     db['break_matrix'] = break_arr.tolist()
     db['max_reached_matrix'] = max_reached_arr.tolist()
     db['over_1d_matrix'] = over_1d_arr.tolist()
+    db['cang_lo_matrix'] = cang_lo_arr.tolist() # Đồng bộ kho lưu trữ bia đá ẩn
     db['last_digits'] = current_digits
     db['last_loto'] = current_loto
-    db['last_predictions'] = new_preds
     
-    # 1. Bốc dàn 4 con chuẩn gốc V9.4.7 trước
+    # Bốc dàn 4 con chuẩn gốc V9.4.7
     calculated_4 = get_filtered_power_score_4(new_wire_scores, current_digits)
     db['core_four'] = calculated_4
     
-    # 2. NÃO AI TÁCH BIỆT NGOÀI - CHỌN BT VÀ PHÂN TÍCH TÌM CÀNG
+    # 2. NÃO AI SĂN ĐỘC LẬP VÒNG CUỐI: CHỌN BT VÀ ÁP MA TRẬN BỘ NHỚ RA 3 CÀNG
     tam_thu = calculated_4[:3]
     if tam_thu:
         mapping_1d = {str(i).zfill(2): 0 for i in range(100)}
@@ -232,9 +225,9 @@ def process_matrix(current_digits, current_loto, gdb_val, raw_full_list):
         temp_3c_list = []
         
         for num in tam_thu:
-            # Chấm điểm Bạch Thủ
+            # Chấm điểm Bạch Thủ (Có bẫy chặn nhịp bệt)
             score_ai = 100
-            if num == top_leader_num: score_ai += 50.0  # Cộng thẳng 50đ ưu tiên Top 1 điểm gộc
+            if num == top_leader_num: score_ai += 50.0
                 
             wire_coordinates = []
             for r in range(TOTAL_POS):
@@ -248,25 +241,31 @@ def process_matrix(current_digits, current_loto, gdb_val, raw_full_list):
             if 5 <= mapping_1d.get(num, 0) <= 15: score_ai += 30
             elif mapping_1d.get(num, 0) > 30: score_ai -= 25
             if db['bet_tracker'][num] == 0: score_ai += 20
+            elif db['bet_tracker'][num] == 1: score_ai += 25.0
             bt_scores[num] = score_ai
             
-            # AI PHÂN TÍCH TÌM CÀNG (Cách 1 + Cách 2)
-            càng_scores = {str(k): 0 for k in range(10)}
-            # Cách 1: Tam giác kẹp trục vị trí chéo thô
+            # --- 🧠 THUẬT TOÁN TÌM CÀNG AI V12.0: TRA CỨU MA TRẬN BỘ NHỚ KHÓA CHẾT CỦA SỐ ĐÓ ---
+            idx_num = int(num)
+            cang_scores_ai = {str(k): 0.0 for k in range(10)}
+            
+            # Đọc bia đá: Lấy thẳng số lần nổ cặp đôi cố định giữa Càng - Lô từ quá khứ
+            for c_idx in range(10):
+                cang_scores_ai[str(c_idx)] += float(cang_lo_arr[idx_num][c_idx]) * 15.0 # Trọng số bộ nhớ cực cao
+                
+            # Kết hợp bọc lót thêm điểm kẹp trục vị trí hình học kỳ này (Cách 1)
             for r_coord, c_coord in wire_coordinates:
                 for adj in [r_coord - 1, r_coord + 1, c_coord - 1, c_coord + 1]:
                     if 0 <= adj < TOTAL_POS:
-                        càng_scores[current_digits[adj]] += 30.0
-            # Cách 2: Tần suất Càng chạm ngầm lịch sử giải đặc biệt thô
-            for h in db['history']:
-                if "Dàn 4q" in h and num in h.get("Dàn 4q", "") and "GĐB" in h:
-                    gdb_str = str(h["GĐB"])
-                    if len(gdb_str) >= 2:
-                        past_càng = str(int(gdb_str[0]) % 10)
-                        càng_scores[past_càng] += 5.0
+                        cang_scores_ai[current_digits[adj]] += 5.0
                         
-            sorted_càng = sorted(càng_scores.items(), key=lambda x: x[1], reverse=True)
-            temp_3c_list.append(f"{sorted_càng[0][0]}{num} - {sorted_càng[1][0]}{num}")
+            # Nhặt 1 Càng chính có tổng số lần đi cặp đôi nhiều nhất lịch sử
+            sorted_càng = sorted(cang_scores_ai.items(), key=lambda x: x[1], reverse=True)
+            càng_1 = sorted_càng[0][0]
+            
+            # Càng 2 tự động khóa cứng vào Bóng Dương (+5) của càng 1 để chống nhà cái lừa đảo bóng số
+            càng_2 = str((int(càng_1) + 5) % 10)
+            
+            temp_3c_list.append(f"{càng_1}{num} - {càng_2}{num}")
             
         db['bach_thu'] = max(bt_scores, key=bt_scores.get)
         db['loto_3c'] = temp_3c_list
@@ -276,8 +275,8 @@ def process_matrix(current_digits, current_loto, gdb_val, raw_full_list):
         
     db['history'].insert(0, hit_report)
 
-# --- 3. GIAO DIỆN CHÍNH MOBILE V10.6 ---
-st.markdown("<h2 style='text-align: center; color: #E2E8F0; font-weight: bold; font-size: 1.5rem;'>⚡ MATRIX MASTER V10.6</h2>", unsafe_allow_html=True)
+# --- 3. GIAO DIỆN CHÍNH MOBILE V12.0 ---
+st.markdown("<h2 style='text-align: center; color: #E2E8F0; font-weight: bold; font-size: 1.5rem;'>⚡ MATRIX MASTER V12.0</h2>", unsafe_allow_html=True)
 
 with st.sidebar:
     st.markdown("### 💾 DATA SYSTEM")
@@ -287,7 +286,7 @@ with st.sidebar:
         check_and_fix_db_structure()
         st.rerun()
     if st.session_state['db']['last_digits']:
-        st.download_button("💾 XUẤT FILE JSON", json.dumps(st.session_state['db']), "matrix_v106.json")
+        st.download_button("💾 XUẤT FILE JSON", json.dumps(st.session_state['db']), "matrix_v120.json")
     
     st.divider()
     st.markdown("### 📸 OCR CAMERA")
@@ -311,7 +310,7 @@ with st.sidebar:
             st.rerun()
     st.button("🚨 XÓA BẢNG TẠM", on_click=lambda: st.session_state.clear())
 
-# --- BẢNG 1: HIỂN THỊ DỰ ĐOÁN KÝ TIẾP THEO ---
+# --- BẢNG DỰ ĐOÁN ---
 st.markdown("<h3><font color='#FF1E27'><b>🎯 TỌA ĐỘ PHÁT LỰC</b></font></h3>", unsafe_allow_html=True)
 st.markdown("<hr style='border: 1px solid #FF1E27; margin-top: -5px; margin-bottom: 15px;'>", unsafe_allow_html=True)
 
@@ -328,7 +327,7 @@ if c4:
     if l3c and len(l3c) == 3:
         st.markdown(f"""
             <div class="mobile-box-3c">
-                <span class="title-text-3c">🔮 LOTO 3 SỐ CHIẾN THUẬT</span><br>
+                <span class="title-text-3c">🔮 LOTO 3 SỐ MEMORY MATRIX</span><br>
                 <p class="mobile-text-3c">
                     <b>Lo1: {l3c[0]}</b><br>
                     <b>Lo2: {l3c[1]}</b><br>
@@ -342,14 +341,7 @@ if c4:
 else:
     st.info("Đang chờ tích lũy xung nhịp kỳ kế tiếp.")
 
-check_and_fix_db_structure()
-with st.expander("🚫 Hệ thống chặn số tự động"):
-    gan_list = [n for n, days in st.session_state['db']['gan_tracker'].items() if days > 12]
-    bet_list = [n for n, streak in st.session_state['db']['bet_tracker'].items() if streak >= 2]
-    st.write(f"**Lô Gan (>12 ngày):** {', '.join(gan_list) if gan_list else 'Trống'}")
-    st.write(f"**Lô Bệt (>=2 ngày):** {', '.join(bet_list) if bet_list else 'Trống'}")
-
-# --- BẢNG 2: LỊCH SỬ ĐỐI SOÁT WIN/LOSS TÍNH NĂNG MỚI COONG ---
+# --- BẢNG LỊCH SỬ ĐỐI SOÁT ---
 st.markdown("<h3><font color='#FF1E27'><b>📋 LỊCH SỬ ĐỐI SOÁT KẾT QUẢ</b></font></h3>", unsafe_allow_html=True)
 st.markdown("<hr style='border: 1px solid #FF1E27; margin-top: -5px; margin-bottom: 15px;'>", unsafe_allow_html=True)
 
@@ -374,5 +366,3 @@ if st.session_state['db']['history']:
             ),
             use_container_width=True, height=550
         )
-else:
-    st.dataframe(pd.DataFrame(columns=["Result", "Bạch Thủ", "3 Càng", "Dàn 3q", "Dàn 4q", "GĐB", "STT"]), use_container_width=True, height=150)
